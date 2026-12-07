@@ -11,8 +11,6 @@
  */
 
 #include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
 
 #include "board.h"
 #include "clock_config.h"
@@ -49,6 +47,9 @@ void PIT_CHANNEL_0_IRQHANDLER(void)
 
 
 uint32_t light_timer_parse_timeout(const char *text);
+uint32_t light_timer_collect_command(char *buffer, uint32_t *length,
+                                     uint32_t byte, uint32_t capacity);
+uint32_t light_timer_command_kind(const char *command);
 
 int main(void)
 {
@@ -92,7 +93,7 @@ int main(void)
 
     UART_Type *const consoleUart = (UART_Type *)BOARD_DEBUG_UART_BASEADDR;
     char command[16];
-    size_t commandLength = 0U;
+    uint32_t commandLength = 0U;
 
     PRINTF("UART ready. Type STATUS or SET 10 and press Enter.\r\n");
 
@@ -113,52 +114,44 @@ int main(void)
 
         /* Read a byte only when one is available. */
         if ((UART_GetStatusFlags(consoleUart) & kUART_RxDataRegFullFlag) != 0U) {
-            char received = (char)UART_ReadByte(consoleUart);
+            uint32_t result = light_timer_collect_command(
+                command, &commandLength, UART_ReadByte(consoleUart), sizeof command);
 
-            if (received == '\r' || received == '\n') {
-                if (commandLength == sizeof command) {
-                    PRINTF("Command too long\r\n");
-                } else if (commandLength > 0U) {
-                    command[commandLength] = '\0';
+            if (result == 2U) {
+                PRINTF("Command too long\r\n");
+            } else if (result == 1U) {
+                uint32_t kind = light_timer_command_kind(command);
 
-                    if (strcmp(command, "STATUS") == 0) {
-                        uint32_t now = timerTicks;
-                        uint32_t remaining = 0U;
-                        uint32_t totalOnTicks = timer.completedOnTicks;
+                if (kind == 1U) {
+                    uint32_t now = timerTicks;
+                    uint32_t remaining = 0U;
+                    uint32_t totalOnTicks = timer.completedOnTicks;
 
-                        if (timer.lightOn != 0U) {
-                            remaining = light_timer_remaining(
-                                now, timer.startTick, timer.timeoutTicks);
-                            totalOnTicks = light_timer_total_on(
-                                now, timer.onSince, timer.completedOnTicks);
-                        }
-
-                        PRINTF("LED %s | Remaining: %u s\r\n",
-                               timer.lightOn != 0U ? "ON" : "OFF",
-                               (unsigned int)remaining);
-                        PRINTF("Total LED on-time: %u s\r\n",
-                               (unsigned int)totalOnTicks);
-                    }  else if (strncmp(command, "SET ", 4U) == 0) {
-                        uint32_t seconds = light_timer_parse_timeout(command + 4);
-
-                        if (seconds != 0U) {
-                            configuredTimeoutTicks = seconds;
-                            PRINTF("Timeout set to %u s for the next SW2 press.\r\n",
-                                   (unsigned int)configuredTimeoutTicks);
-                        } else {
-                            PRINTF("Use SET followed by a number from 1 to 60.\r\n");
-                        }
-                    } else {
-                        PRINTF("Unknown command. Try STATUS or SET 10.\r\n");
+                    if (timer.lightOn != 0U) {
+                        remaining = light_timer_remaining(
+                            now, timer.startTick, timer.timeoutTicks);
+                        totalOnTicks = light_timer_total_on(
+                            now, timer.onSince, timer.completedOnTicks);
                     }
-                }
 
-                commandLength = 0U;
-            } else if (commandLength < sizeof command - 1U) {
-                command[commandLength++] = received;
-            } else {
-                /* Mark the command too long and wait for Enter. */
-                commandLength = sizeof command;
+                    PRINTF("LED %s | Remaining: %u s\r\n",
+                           timer.lightOn != 0U ? "ON" : "OFF",
+                           (unsigned int)remaining);
+                    PRINTF("Total LED on-time: %u s\r\n",
+                           (unsigned int)totalOnTicks);
+                } else if (kind == 2U) {
+                    uint32_t seconds = light_timer_parse_timeout(command + 4);
+
+                    if (seconds != 0U) {
+                        configuredTimeoutTicks = seconds;
+                        PRINTF("Timeout set to %u s for the next SW2 press.\r\n",
+                               (unsigned int)configuredTimeoutTicks);
+                    } else {
+                        PRINTF("Use SET followed by a number from 1 to 60.\r\n");
+                    }
+                } else {
+                    PRINTF("Unknown command. Try STATUS or SET 10.\r\n");
+                }
             }
         }
     }

@@ -63,6 +63,7 @@ restart_countdown:
     bx   lr
 .size light_timer_start, . - light_timer_start
 
+
 /* Check whether the LED should turn off. */
 .global light_timer_expire
 .type light_timer_expire, %function
