@@ -4,6 +4,22 @@
 .text
 .p2align 1
 
+/* Functions called from the C firmware. */
+.global light_timer_remaining
+.type light_timer_remaining, %function
+.global light_timer_total_on
+.type light_timer_total_on, %function
+.global light_timer_start
+.type light_timer_start, %function
+.global light_timer_expire
+.type light_timer_expire, %function
+.global light_timer_parse_timeout
+.type light_timer_parse_timeout, %function
+.global light_timer_collect_command
+.type light_timer_collect_command, %function
+.global light_timer_command_kind
+.type light_timer_command_kind, %function
+
 /* Byte offsets for the fields in the C LightTimer struct. */
 .equ TIMER_START_TICK,    0
 .equ TIMER_ON_SINCE,      4
@@ -12,9 +28,6 @@
 .equ TIMER_LIGHT_ON,     16
 
 /* Find how many ticks are left in the countdown. */
-.global light_timer_remaining
-.type light_timer_remaining, %function
-.thumb_func
 light_timer_remaining:
     /* R0 = current tick, R1 = start tick, R2 = timeout. */
     subs r0, r0, r1
@@ -28,23 +41,15 @@ light_timer_remaining:
 remaining_zero:
     movs r0, #0
     bx   lr
-.size light_timer_remaining, . - light_timer_remaining
 
 /* Add the current LED on-time to the previous total. */
-.global light_timer_total_on
-.type light_timer_total_on, %function
-.thumb_func
 light_timer_total_on:
     /* R0 = current tick, R1 = LED-on start, R2 = previous total. */
     subs r0, r0, r1
     adds r0, r0, r2
     bx   lr
-.size light_timer_total_on, . - light_timer_total_on
 
 /* Start or restart the countdown when SW2 is pressed. */
-.global light_timer_start
-.type light_timer_start, %function
-.thumb_func
 light_timer_start:
     /* R0 = timer address, R1 = current tick, R2 = timeout. */
     ldr  r3, [r0, #TIMER_LIGHT_ON]
@@ -61,13 +66,8 @@ restart_countdown:
     str  r1, [r0, #TIMER_START_TICK]
     str  r2, [r0, #TIMER_TIMEOUT]
     bx   lr
-.size light_timer_start, . - light_timer_start
-
 
 /* Check whether the LED should turn off. */
-.global light_timer_expire
-.type light_timer_expire, %function
-.thumb_func
 light_timer_expire:
     /* R0 = timer address, R1 = current tick. */
     ldr  r2, [r0, #TIMER_LIGHT_ON]
@@ -97,11 +97,7 @@ light_timer_expire:
 no_shutoff:
     movs r0, #0
     bx   lr
-.size light_timer_expire, . - light_timer_expire
 
-.global light_timer_parse_timeout
-.type light_timer_parse_timeout, %function
-.thumb_func
 light_timer_parse_timeout:
     /* R0 points to the text after "SET ". R1 holds the number. */
     movs r1, #0
@@ -137,4 +133,92 @@ check_timeout:
 invalid_timeout:
     movs r0, #0
     bx   lr
-.size light_timer_parse_timeout, . - light_timer_parse_timeout
+
+/* Collect one UART byte. Return 0 for pending, 1 for ready, 2 for too long.
+ * R0 = buffer, R1 = address of length, R2 = byte, R3 = capacity.
+ */
+light_timer_collect_command:
+    push {r4, lr}
+    ldr  r4, [r1]
+    cmp  r2, #13
+    beq  command_end
+    cmp  r2, #10
+    beq  command_end
+
+    subs r3, r3, #1
+    cmp  r4, r3
+    bhs  command_overflow
+    strb r2, [r0, r4]
+    adds r4, r4, #1
+    str  r4, [r1]
+    b    command_pending
+
+command_overflow:
+    adds r3, r3, #1
+    str  r3, [r1]
+
+command_pending:
+    movs r0, #0
+    pop  {r4, pc}
+
+command_end:
+    movs r2, #0
+    str  r2, [r1]
+    cmp  r4, #0
+    beq  command_pending
+    cmp  r4, r3
+    beq  command_too_long
+    strb r2, [r0, r4]
+    movs r0, #1
+    pop  {r4, pc}
+
+command_too_long:
+    movs r0, #2
+    pop  {r4, pc}
+
+/* Return 1 for STATUS, 2 for SET followed by a space, 0 otherwise. */
+light_timer_command_kind:
+    push {r4, lr}
+    mov  r12, r0
+    adr  r1, status_text
+    movs r3, #7
+
+match_status:
+    ldrb r2, [r0]
+    ldrb r4, [r1]
+    cmp  r2, r4
+    bne  try_set
+    adds r0, r0, #1
+    adds r1, r1, #1
+    subs r3, r3, #1
+    bne  match_status
+    movs r0, #1
+    pop  {r4, pc}
+
+try_set:
+    mov  r0, r12           /* Start the SET check at the first byte. */
+    adr  r1, set_text
+    movs r3, #4
+
+match_set:
+    ldrb r2, [r0]
+    ldrb r4, [r1]
+    cmp  r2, r4
+    bne  unknown_command
+    adds r0, r0, #1
+    adds r1, r1, #1
+    subs r3, r3, #1
+    bne  match_set
+    movs r0, #2
+    pop  {r4, pc}
+
+unknown_command:
+    movs r0, #0
+    pop  {r4, pc}
+
+.p2align 2
+status_text:
+    .asciz "STATUS"
+.p2align 2
+set_text:
+    .ascii "SET "
