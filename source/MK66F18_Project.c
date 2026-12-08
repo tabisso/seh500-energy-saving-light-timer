@@ -22,7 +22,7 @@
 #include "peripherals.h"
 #include "pin_mux.h"
 
-/* Keep these fields in the same order as the offsets in light_timer.S. */
+/* The field order must match the memory offsets defined in light_timer.s. */
 typedef struct {
     uint32_t startTick;
     uint32_t onSince;
