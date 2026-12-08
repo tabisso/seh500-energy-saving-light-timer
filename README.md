@@ -35,3 +35,64 @@ Type each command in uppercase and press **Enter**. The timeout defaults to **10
 4. Send `SET 61`. The board should reject it. Press SW2 once more and check that the LED still shuts off after about five seconds.
 
 Automatic shutoff demonstrates how a timer can limit unnecessary lighting use, supporting the project's connection to **UN Sustainable Development Goal 7**. The prototype tracks LED on-time. Estimating electricity savings would require power measurements and a baseline.
+
+## Project Information
+
+- Course: SEH500 - Microprocessors and Computer Architecture
+- Institution: Seneca Polytechnic
+- Semester: Fall 2026
+- Project Members: Faiz Ahmed and Tewodros Abisso
+- Development Board: NXP FRDM-K66F
+- Processor: ARM Cortex-M4
+- Programming Languages: C and GNU ARM Assembly
+- Sustainable Development Goal: SDG 7 - Affordable and Clean Energy
+
+## Technical Requirements
+
+| Requirement | Implementation |
+| --- | --- |
+| ARM Cortex-M4 processor | FRDM-K66F development board |
+| GNU ARM Assembly | 117 assembly instruction lines across seven functions |
+| Interrupt | PIT Channel 0 timer interrupt |
+| Peripheral 1 | Onboard red LED |
+| Peripheral 2 | Onboard SW2 button |
+| Peripheral 3 | Two-way UART communication |
+| Source code documentation | Comments in C and assembly files |
+
+## Assembly Functions
+
+| Function | Purpose |
+| --- | --- |
+| light_timer_remaining | Calculates the remaining countdown time. |
+| light_timer_total_on | Calculates the total LED on-time. |
+| light_timer_start | Starts or restarts the countdown. |
+| light_timer_expire | Checks timer expiration and updates the light state. |
+| light_timer_parse_timeout | Converts and validates the timeout entered through UART. |
+| light_timer_collect_command | Collects incoming UART characters into a command buffer. |
+| light_timer_command_kind | Identifies STATUS and SET commands. |
+
+## System Limitations
+
+- The timer measures time using one-second ticks.
+- The onboard LED represents a room light rather than an actual household lighting system.
+- The system measures lighting duration, not electrical energy consumption.
+- The accumulated LED on-time is reset when the board restarts.
+- The button is monitored using polling.
+
+## Future Improvements
+
+- Add a motion sensor to detect room occupancy.
+- Add button debouncing.
+- Improve timer resolution.
+- Store lighting usage data in non-volatile memory.
+- Measure electrical energy consumption using suitable external hardware.
+
+## References
+
+- United Nations, Sustainable Development Goal 7:
+  https://sdgs.un.org/goals/goal7
+- NXP MCUXpresso SDK:
+  https://mcuxpresso.nxp.com/
+- NXP FRDM-K66F development board and SDK documentation included with the development environment.
+
+
