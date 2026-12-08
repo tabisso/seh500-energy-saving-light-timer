@@ -95,4 +95,8 @@ Automatic shutoff demonstrates how a timer can limit unnecessary lighting use, s
   https://mcuxpresso.nxp.com/
 - NXP FRDM-K66F development board and SDK documentation included with the development environment.
 
+## AI Assistance
 
+ChatGPT was used to review the repository, count assembly
+instructions, and assist with README documentation and a
+source-code comment correction.
