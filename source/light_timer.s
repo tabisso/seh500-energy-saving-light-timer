@@ -47,7 +47,7 @@ light_timer_total_on:
     /* R0 = current tick, R1 = LED-on start, R2 = previous total. */
     subs r0, r0, r1
     adds r0, r0, r2
-    bx   lr
+    bx   lr /* Return the total in r0 */
 
 /* Start or restart the countdown when SW2 is pressed. */
 light_timer_start:
@@ -137,6 +137,9 @@ invalid_timeout:
 /* Collect one UART byte. Return 0 for pending, 1 for ready, 2 for too long.
  * R0 = buffer, R1 = address of length, R2 = byte, R3 = capacity.
  */
+
+ // this portion of the code is written by AI / LINE - 143 ton 180
+
 light_timer_collect_command:
     push {r4, lr}
     ldr  r4, [r1]
