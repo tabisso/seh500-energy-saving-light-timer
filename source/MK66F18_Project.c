@@ -10,6 +10,10 @@
  * @brief Energy-Saving Light Timer.
  */
 
+
+// The entire module is produced by Chatgpt --AI
+
+
 #include <stdint.h>
 
 #include "board.h"
